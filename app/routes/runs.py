@@ -12,9 +12,10 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.config import get_settings
 from app.db import get_session
-from app.deps import get_proxy_manager, get_worker, require_csrf, require_user, templates
-from app.models import ApprovalTask, Finding, Project, Run, User
+from app.deps import get_proxy_manager, get_secret_manager, get_worker, require_csrf, require_user, templates
+from app.models import ApprovalTask, Finding, LlmProfile, Project, Run, User
 from app.runner.pipeline import compute_stage_states
+from app.runner.report_writer import enrich_deterministic, enrich_with_gemini
 from app.security.audit import log_audit
 from app.security.csrf import CSRF_COOKIE_NAME
 
@@ -241,11 +242,69 @@ async def finding_detail(
     finding = session.get(Finding, finding_id)
     if finding is None:
         raise HTTPException(status_code=404, detail="Finding not found")
+    # Auto-populate consultant narrative if an older finding has no remediation yet
+    if not finding.remediation_md or not finding.impact_md:
+        enriched = enrich_deterministic(finding.title, finding.endpoint, finding.description_md, finding.severity)
+        finding.owasp_category = finding.owasp_category or enriched.owasp_category
+        finding.impact_md = finding.impact_md or enriched.impact_md
+        finding.remediation_md = finding.remediation_md or enriched.remediation_md
+        if len((finding.description_md or "").strip()) < 80:
+            finding.description_md = enriched.description_md
+        session.add(finding)
+        session.commit()
+        session.refresh(finding)
     run = session.get(Run, finding.run_id)
     return templates.TemplateResponse(
         request,
         "finding_detail.html",
-        _ctx(request, user, finding=finding, run=run),
+        _ctx(
+            request,
+            user,
+            finding=finding,
+            run=run,
+            active_nav="findings",
+            notice=request.query_params.get("notice"),
+        ),
+    )
+
+
+@router.post("/findings/{finding_id}/enrich", dependencies=[Depends(require_csrf)])
+async def enrich_finding_ai(
+    finding_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    user: Annotated[User, Depends(require_user)],
+) -> Response:
+    finding = session.get(Finding, finding_id)
+    if finding is None:
+        raise HTTPException(status_code=404, detail="Finding not found")
+
+    profile = session.exec(select(LlmProfile).limit(1)).first()
+    api_key = ""
+    model = "gemini/gemini-2.5-flash"
+    if profile:
+        model = profile.model
+        if profile.api_key_encrypted:
+            api_key = get_secret_manager().decrypt(profile.api_key_encrypted)
+
+    enriched = await enrich_with_gemini(
+        api_key=api_key,
+        model=model,
+        title=finding.title,
+        endpoint=finding.endpoint,
+        raw_description=finding.description_md,
+        poc_md=finding.poc_md,
+        severity=finding.severity,
+    )
+    finding.owasp_category = enriched.owasp_category
+    finding.description_md = enriched.description_md
+    finding.impact_md = enriched.impact_md
+    finding.remediation_md = enriched.remediation_md
+    session.add(finding)
+    session.commit()
+    log_audit(session, user.username, "finding.enrich", f"finding:{finding.id}", f"model={model}")
+    return RedirectResponse(
+        url=f"/findings/{finding.id}?notice=Report+rewritten+by+Agent+6+(AI+Security+Consultant)",
+        status_code=303,
     )
 
 
@@ -271,9 +330,12 @@ async def export_findings(
             "findings": [
                 {
                     "severity": f.severity,
+                    "owasp_category": f.owasp_category,
                     "title": f.title,
                     "endpoint": f.endpoint,
                     "description_md": f.description_md,
+                    "impact_md": f.impact_md,
+                    "remediation_md": f.remediation_md,
                     "poc_md": f.poc_md,
                 }
                 for f in findings
@@ -290,9 +352,17 @@ async def export_findings(
             lines.extend(
                 [
                     f"## [{f.severity.upper()}] {f.title}",
+                    f"- **OWASP Category:** {f.owasp_category or 'General'}",
                     f"- **Endpoint:** `{f.endpoint}`",
                     "",
+                    "### What Happened",
                     f.description_md,
+                    "",
+                    "### Security Impact",
+                    f.impact_md,
+                    "",
+                    "### How to Fix (Remediation)",
+                    f.remediation_md,
                     "",
                     "### Evidence / PoC",
                     f.poc_md,

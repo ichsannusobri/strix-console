@@ -16,6 +16,7 @@ from app.runner.killswitch import execute_kill_switch
 from app.runner.mock_runner import MockStrixRunner
 from app.runner.parser import parse_strix_run_dir
 from app.runner.pipeline import draft_reviewed_tasks
+from app.runner.report_writer import enrich_deterministic
 from app.runner.strix_runner import StrixCliRunner
 from app.runner.tripwire import check_line_against_scope
 from app.scope.compiler import atomic_write_scope, compile_scope, write_empty_scope
@@ -275,13 +276,17 @@ class RunWorker:
                     session.add(run)
 
                 for pf in parsed_findings:
+                    enriched = enrich_deterministic(pf.title, pf.endpoint, pf.description_md, pf.severity)
                     session.add(
                         Finding(
                             run_id=run_id,
                             severity=pf.severity,
                             title=pf.title,
                             endpoint=pf.endpoint,
-                            description_md=pf.description_md,
+                            owasp_category=enriched.owasp_category,
+                            description_md=enriched.description_md,
+                            impact_md=enriched.impact_md,
+                            remediation_md=enriched.remediation_md,
                             poc_md=pf.poc_md,
                             raw_path=pf.raw_path,
                         )

@@ -1,13 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% if csrf_token %}<meta name="csrf-token" content="{{ csrf_token }}">{% endif %}
   <title>{% block title %}Strix Console{% endblock %}</title>
-  <link rel="stylesheet" href="/static/vendor/pico.min.css"
-        integrity="sha384-7P0NVe9LPDbUCAF+fH2R8Egwz1uqNH83Ns/bfJY0fN2XCDBMUI2S9gGzIOIRBKsA"
-        crossorigin="anonymous">
   <link rel="stylesheet" href="/static/app.css">
   <script defer src="/static/vendor/htmx.min.js"
           integrity="sha384-0895/pl2MU10Hqc6jd4RvrthNlDiE9U1tWmX7WRESftEDRosgxNsQG/Ze9YMRzHq"
@@ -28,14 +25,14 @@
       <span class="badge {% if runner_mode == 'MOCK' %}badge-mock{% else %}badge-strix{% endif %}">{{ runner_mode }}</span>
     </div>
     <div class="topbar-right">
-      <a href="/projects" class="topbar-cta">&#9889; GUARDRAIL STUDIO</a>
+      <a href="/projects" class="topbar-cta">&#9889; Guardrail Studio</a>
       <form method="post" action="/runs/kill" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="kill-btn">KILL SWITCH</button>
+        <button type="submit" class="btn btn-kill">KILL SWITCH</button>
       </form>
       <form method="post" action="/logout" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="logout-btn">{{ user.username }} · Logout</button>
+        <button type="submit" class="btn btn-topbar-ghost">{{ user.username }} &middot; Logout</button>
       </form>
     </div>
   </header>
@@ -45,7 +42,7 @@
       <div class="sidebar-section">Workspace</div>
       <div class="workspace-pill">
         <span>Local Control Plane</span>
-        <span>&#128274;</span>
+        <span class="pill-dot"></span>
       </div>
 
       <a href="/dashboard" class="sidebar-link {% if active_nav == 'dashboard' %}active{% endif %}">
@@ -82,23 +79,26 @@
 
     <main class="app-main">
       {% if error %}
-      <div class="alert-error" role="alert">{{ error }}</div>
+      <div class="alert alert-error" role="alert">{{ error }}</div>
       {% endif %}
       {% if notice %}
-      <div class="alert-notice" role="status">{{ notice }}</div>
+      <div class="alert alert-notice" role="status">{{ notice }}</div>
       {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
   {% else %}
   <main class="auth-shell">
+    <div class="auth-brand">
+      <span class="brand-icon">SX</span>
+      <span>Strix Console</span>
+    </div>
     {% if error %}
-    <div class="alert-error" role="alert">{{ error }}</div>
+    <div class="alert alert-error" role="alert">{{ error }}</div>
     {% endif %}
     {% if notice %}
-    <div class="alert-notice" role="status">{{ notice }}</div>
+    <div class="alert alert-notice" role="status">{{ notice }}</div>
     {% endif %}
-    {% block auth_content %}{% endblock %}
     {{ self.content() }}
   </main>
   {% endif %}

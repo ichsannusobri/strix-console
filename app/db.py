@@ -46,9 +46,16 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     # Lightweight additive migration for existing local SQLite DBs
     with engine.begin() as conn:
-        cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(guardrail)").fetchall()}
-        if "require_approval" not in cols:
+        g_cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(guardrail)").fetchall()}
+        if "require_approval" not in g_cols:
             conn.exec_driver_sql("ALTER TABLE guardrail ADD COLUMN require_approval BOOLEAN NOT NULL DEFAULT 1")
+        f_cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(finding)").fetchall()}
+        if "owasp_category" not in f_cols:
+            conn.exec_driver_sql("ALTER TABLE finding ADD COLUMN owasp_category VARCHAR(120) NOT NULL DEFAULT ''")
+        if "impact_md" not in f_cols:
+            conn.exec_driver_sql("ALTER TABLE finding ADD COLUMN impact_md TEXT NOT NULL DEFAULT ''")
+        if "remediation_md" not in f_cols:
+            conn.exec_driver_sql("ALTER TABLE finding ADD COLUMN remediation_md TEXT NOT NULL DEFAULT ''")
 
 
 def get_session() -> Iterator[Session]:

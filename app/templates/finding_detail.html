@@ -1,17 +1,81 @@
 {% extends "base.html" %}
 {% block title %}{{ finding.title }} — Strix Console{% endblock %}
 {% block content %}
-<p><a href="/runs/{{ finding.run_id }}">&larr; Back to Run #{{ finding.run_id }}</a></p>
+<div class="page-header">
+  <div>
+    <p class="page-subtitle"><a href="/runs/{{ finding.run_id }}">&larr; Back to Run #{{ finding.run_id }}</a> &middot; <a href="/findings">All Findings</a></p>
+    <h1>{{ finding.title }}</h1>
+    <div class="badge-row">
+      <span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span>
+      <span class="badge badge-confirmed">CONFIRMED</span>
+      {% if finding.owasp_category %}
+      <span class="badge badge-owasp">{{ finding.owasp_category }}</span>
+      {% endif %}
+    </div>
+  </div>
+  <div>
+    <form method="post" action="/findings/{{ finding.id }}/enrich" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-ai">&#10024; Rewrite with Agent 6 (AI Consultant)</button>
+    </form>
+  </div>
+</div>
 
-<article>
-  <header>
-    <span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span>
-    <strong>{{ finding.title }}</strong>
-  </header>
-  <p><strong>Endpoint:</strong> <code>{{ finding.endpoint }}</code></p>
-  <h4>Description</h4>
-  <div>{{ finding.description_md | safe_md | safe }}</div>
-  <h4>Evidence / PoC</h4>
-  <div>{{ finding.poc_md | safe_md | safe }}</div>
-</article>
+<div class="report-layout">
+  <!-- Main Consultant Report Column -->
+  <div>
+    <section class="report-section">
+      <div class="report-section-title">1. What Happened (Executive &amp; Technical Summary)</div>
+      <div class="prose">{{ finding.description_md | safe_md | safe }}</div>
+    </section>
+
+    <section class="report-section report-section-impact">
+      <div class="report-section-title">2. Security &amp; Business Impact</div>
+      <div class="prose">{{ finding.impact_md | safe_md | safe }}</div>
+    </section>
+
+    <section class="report-section report-section-remediation">
+      <div class="report-section-title">3. How to Fix (Developer Remediation &amp; Secure Code)</div>
+      <div class="prose">{{ finding.remediation_md | safe_md | safe }}</div>
+    </section>
+
+    {% if finding.poc_md %}
+    <section class="report-section">
+      <div class="report-section-title">4. Observed Evidence / PoC</div>
+      <div class="prose">{{ finding.poc_md | safe_md | safe }}</div>
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Right Metadata Rail -->
+  <aside class="card">
+    <header><strong>Finding Metadata</strong></header>
+    <div class="meta-list">
+      <div>
+        <div class="meta-row-label">Finding ID</div>
+        <code>STRIX-{{ finding.id }}</code>
+      </div>
+      <div>
+        <div class="meta-row-label">Affected Endpoint</div>
+        <code>{{ finding.endpoint or 'Application-wide / Target Root' }}</code>
+      </div>
+      <div>
+        <div class="meta-row-label">OWASP Mapping</div>
+        <div>{{ finding.owasp_category or 'Application Security Verification' }}</div>
+      </div>
+      <div>
+        <div class="meta-row-label">Source Run</div>
+        <a href="/runs/{{ finding.run_id }}">Run #{{ finding.run_id }}</a>
+      </div>
+      <div>
+        <div class="meta-row-label">Export Full Run Report</div>
+        <div class="export-links">
+          <a href="/runs/{{ finding.run_id }}/export/md" class="btn btn-secondary">MD</a>
+          <a href="/runs/{{ finding.run_id }}/export/json" class="btn btn-secondary">JSON</a>
+          <a href="/runs/{{ finding.run_id }}/export/sarif" class="btn btn-secondary">SARIF</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
 {% endblock %}

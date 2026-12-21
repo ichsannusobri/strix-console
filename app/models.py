@@ -93,7 +93,10 @@ class Finding(SQLModel, table=True):
     severity: str = Field(default="info", max_length=16)
     title: str = Field(max_length=255)
     endpoint: str = Field(default="", max_length=512)
+    owasp_category: str = Field(default="", max_length=120)
+    impact_md: str = ""
     description_md: str = ""
+    remediation_md: str = ""
     poc_md: str = ""
     raw_path: str = ""
     created_at: datetime = Field(default_factory=utcnow)
