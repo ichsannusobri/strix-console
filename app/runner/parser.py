@@ -51,12 +51,66 @@ class ParsedFinding:
     raw_path: str
 
 
+def _parse_sarif(sarif_path: Path, run_dir: Path) -> list[ParsedFinding]:
+    findings: list[ParsedFinding] = []
+    data = json.loads(sarif_path.read_text(encoding="utf-8", errors="replace"))
+    level_map = {"error": "high", "warning": "medium", "note": "low", "none": "info"}
+    for run in data.get("runs", []):
+        if not isinstance(run, dict):
+            continue
+        rules_by_id: dict[str, dict[str, object]] = {}
+        driver = run.get("tool", {}).get("driver", {})
+        if isinstance(driver, dict):
+            for rule in driver.get("rules", []) or []:
+                if isinstance(rule, dict) and rule.get("id"):
+                    rules_by_id[str(rule["id"])] = rule
+
+        for res in run.get("results", []) or []:
+            if not isinstance(res, dict):
+                continue
+            rule_id = str(res.get("ruleId", ""))
+            rule_meta = rules_by_id.get(rule_id, {})
+            raw_props = res.get("properties")
+            props: dict[str, object] = raw_props if isinstance(raw_props, dict) else {}
+            raw_sev = str(props.get("severity") or level_map.get(str(res.get("level", "")).lower(), "medium")).lower()
+            if raw_sev not in ("critical", "high", "medium", "low", "info"):
+                raw_sev = "medium"
+
+            msg = res.get("message", {})
+            msg_text = str(msg.get("text", "")) if isinstance(msg, dict) else str(msg)
+            short_desc = rule_meta.get("shortDescription")
+            rule_title = short_desc.get("text") if isinstance(short_desc, dict) else None
+            title = str(rule_title or rule_id or msg_text[:80] or "Strix Finding")[:255]
+
+            endpoint = ""
+            locs = res.get("locations")
+            if isinstance(locs, list) and locs and isinstance(locs[0], dict):
+                phys = locs[0].get("physicalLocation", {})
+                if isinstance(phys, dict):
+                    art = phys.get("artifactLocation", {})
+                    if isinstance(art, dict):
+                        endpoint = str(art.get("uri", ""))[:512]
+
+            findings.append(
+                ParsedFinding(
+                    severity=raw_sev,
+                    title=title,
+                    endpoint=endpoint,
+                    description_md=msg_text,
+                    poc_md=str(props.get("poc", "")),
+                    raw_path=str(sarif_path.relative_to(run_dir)),
+                )
+            )
+    return findings
+
+
 def parse_strix_run_dir(run_dir: Path) -> list[ParsedFinding]:
     """Parse findings from a Strix run output directory.
 
     Supports:
-    - ``findings.json`` (structured list of finding objects)
-    - ``vulnerabilities/*.md`` or ``report.md`` fallback
+    - ``findings.json`` (mock / structured JSON)
+    - ``findings.sarif`` or ``strix_runs/*/findings.sarif`` (real strix-agent 1.8.1 output)
+    - ``vulnerabilities/*.md`` fallback
     """
     if not run_dir.exists() or not run_dir.is_dir():
         return []
@@ -84,6 +138,11 @@ def parse_strix_run_dir(run_dir: Path) -> list[ParsedFinding]:
                     )
                 )
         return findings
+
+    sarif_candidates = [run_dir / "findings.sarif", *sorted(run_dir.glob("strix_runs/*/findings.sarif"))]
+    for sarif_path in sarif_candidates:
+        if sarif_path.is_file():
+            return _parse_sarif(sarif_path, run_dir)
 
     vuln_dir = run_dir / "vulnerabilities"
     if not vuln_dir.is_dir():

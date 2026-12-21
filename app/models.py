@@ -22,7 +22,7 @@ class User(SQLModel, table=True):
 class LlmProfile(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(default="Default Gemini", max_length=80)
-    model: str = Field(default="gemini/gemini-2.5-pro", max_length=120)
+    model: str = Field(default="gemini/gemini-3.8-flash", max_length=120)
     api_base: str | None = Field(default=None, max_length=255)
     api_key_encrypted: str | None = None
     key_last4: str | None = Field(default=None, max_length=8)

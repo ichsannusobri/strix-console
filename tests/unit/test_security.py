@@ -155,3 +155,39 @@ def test_strix_cli_argv_and_env_builder(tmp_path: Path) -> None:
     assert env["STRIX_LLM"] == "gemini/gemini-2.5-pro"
     assert env["STRIX_RUN_ID"] == "strix-console-42"
     assert env["STRIX_SANDBOX_MEM_LIMIT"] == "2g"
+
+
+def test_parse_strix_sarif_findings(tmp_path: Path) -> None:
+    import json
+
+    from app.runner.parser import parse_strix_run_dir
+
+    sarif_dir = tmp_path / "strix_runs" / "172-17-0-2-3000_a6cb"
+    sarif_dir.mkdir(parents=True)
+    sarif = {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "Strix",
+                        "rules": [{"id": "VULN-1", "shortDescription": {"text": "Missing CSP Header"}}],
+                    }
+                },
+                "results": [
+                    {
+                        "ruleId": "VULN-1",
+                        "level": "warning",
+                        "message": {"text": "CSP header is absent on /"},
+                        "locations": [{"physicalLocation": {"artifactLocation": {"uri": "http://172.17.0.2:3000/"}}}],
+                    }
+                ],
+            }
+        ],
+    }
+    (sarif_dir / "findings.sarif").write_text(json.dumps(sarif), encoding="utf-8")
+    parsed = parse_strix_run_dir(tmp_path)
+    assert len(parsed) == 1
+    assert parsed[0].severity == "medium"
+    assert parsed[0].title == "Missing CSP Header"
+    assert parsed[0].endpoint == "http://172.17.0.2:3000/"

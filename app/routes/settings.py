@@ -23,9 +23,10 @@ from app.security.csrf import CSRF_COOKIE_NAME
 router = APIRouter(tags=["settings"])
 
 GEMINI_MODELS = [
-    "gemini/gemini-2.5-pro",
+    "gemini/gemini-3.8-flash",
+    "gemini/gemini-3.8-pro",
     "gemini/gemini-2.5-flash",
-    "gemini/gemini-2.0-flash",
+    "gemini/gemini-2.5-pro",
 ]
 
 
@@ -82,7 +83,13 @@ async def save_llm_settings(
         profile = LlmProfile(name="Default Gemini")
 
     profile.model = model.strip()
-    profile.api_base = api_base.strip() or None
+    base_clean = api_base.strip()
+    if base_clean and not base_clean.startswith(("http://", "https://")):
+        return RedirectResponse(
+            url="/settings?error=Custom+API+Base+must+be+blank+or+start+with+https://",
+            status_code=303,
+        )
+    profile.api_base = base_clean or None
 
     key_clean = api_key.strip()
     if key_clean:
