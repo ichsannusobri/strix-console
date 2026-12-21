@@ -18,6 +18,7 @@
   "portsAttributes": {
     "8443": {
       "label": "Strix Console Dashboard",
+      "protocol": "http",
       "visibility": "private",
       "onAutoForward": "notify"
     }

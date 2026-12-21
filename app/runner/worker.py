@@ -234,7 +234,7 @@ class RunWorker:
                         self._killed_flag = True
                         self._kill_reason = kill_reason
                         self._broadcast(run_id, f"[TRIPWIRE] {alert.reason} — killing run immediately!")
-                        await execute_kill_switch(settings.scope_file, runner.pid(), settings.runner)
+                        await execute_kill_switch(settings.scope_file, runner.pid(), settings.runner, run_id=run_id)
                         return -9
                 return await runner.wait()
 
@@ -250,7 +250,7 @@ class RunWorker:
             except TimeoutError:
                 kill_reason = f"Hard timeout exceeded ({timeout_seconds}s)"
                 self._broadcast(run_id, f"[TIMEOUT] {kill_reason} — killing run.")
-                await execute_kill_switch(settings.scope_file, runner.pid(), settings.runner)
+                await execute_kill_switch(settings.scope_file, runner.pid(), settings.runner, run_id=run_id)
                 final_status = "timeout"
                 exit_code = -15
         except Exception as exc:
@@ -422,7 +422,7 @@ class RunWorker:
         self._kill_reason = reason
         self._broadcast(run_id, f"[KILL SWITCH] {reason}")
         pid = runner.pid() if runner else None
-        await execute_kill_switch(settings.scope_file, pid, settings.runner)
+        await execute_kill_switch(settings.scope_file, pid, settings.runner, run_id=run_id)
 
         with Session(get_engine()) as session:
             log_audit(

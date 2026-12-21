@@ -1,0 +1,18 @@
+# Safe, isolated local lab target for authorized testing inside GitHub Codespaces or local Docker.
+# Usage: docker compose -f docker-compose.lab.yml up -d
+# Stop:  docker compose -f docker-compose.lab.yml down
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v17.1.1
+    container_name: strix-lab-juice-shop
+    ports:
+      - "127.0.0.1:3000:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    restart: unless-stopped

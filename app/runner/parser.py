@@ -86,6 +86,10 @@ def parse_strix_run_dir(run_dir: Path) -> list[ParsedFinding]:
         return findings
 
     vuln_dir = run_dir / "vulnerabilities"
+    if not vuln_dir.is_dir():
+        nested = sorted(run_dir.glob("strix_runs/*/vulnerabilities"))
+        if nested:
+            vuln_dir = nested[-1]
     if vuln_dir.is_dir():
         for md_file in sorted(vuln_dir.glob("*.md")):
             content = md_file.read_text(encoding="utf-8", errors="replace")

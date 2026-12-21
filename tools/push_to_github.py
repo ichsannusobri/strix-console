@@ -41,7 +41,7 @@ def get_token(root: Path) -> str:
         return env_tok
     gh_exe = root / ".tools" / "gh" / "bin" / "gh.exe"
     cmd = [str(gh_exe) if gh_exe.exists() else "gh", "auth", "token"]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
     if res.returncode == 0 and res.stdout.strip():
         return res.stdout.strip()
     raise RuntimeError("No GitHub token found. Run gh auth login first.")
@@ -61,7 +61,9 @@ def collect_files(root: Path) -> list[Path]:
     return files
 
 
-def push_repo(root: Path, owner: str, repo: str, branch: str = "main", message: str = "Initial Strix Console commit") -> None:
+def push_repo(
+    root: Path, owner: str, repo: str, branch: str = "main", message: str = "Initial Strix Console commit"
+) -> None:
     token = get_token(root)
     headers = {
         "Authorization": f"Bearer {token}",
