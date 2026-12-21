@@ -34,7 +34,13 @@
 </article>
 
 <article>
-  <header><strong>2. Guardrail Studio — Whitelist &amp; Blocklist</strong></header>
+  <header>
+    <strong>2. Guardrail Studio — Whitelist &amp; Blocklist</strong>
+    <form method="post" action="/projects/{{ project.id }}/guardrails/preset/production-safe" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-approve">&#128737; Apply Production-Safe (Read-Only) Preset</button>
+    </form>
+  </header>
   <form method="post" action="/projects/{{ project.id }}/guardrails">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 

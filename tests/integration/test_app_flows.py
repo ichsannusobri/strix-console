@@ -237,6 +237,13 @@ def test_human_approval_gate_and_six_agent_pipeline(client: TestClient, test_env
             "max_requests": "500",
         },
     )
+    # Apply Production-Safe Read-Only Preset (sets 3 passive playbooks + GET/HEAD/OPTIONS only)
+    r_preset = client.post(
+        f"/projects/{proj_id}/guardrails/preset/production-safe",
+        data={"csrf_token": csrf},
+        follow_redirects=False,
+    )
+    assert r_preset.status_code == 303
 
     # Start run -> must pause in awaiting_approval with deny-all scope
     r_run = client.post(

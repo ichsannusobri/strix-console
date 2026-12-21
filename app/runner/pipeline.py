@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
 from app.models import ApprovalTask, Guardrail, Target
+from app.scope.playbooks import PLAYBOOKS_BY_ID
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ def draft_reviewed_tasks(
     targets: list[Target],
     snapshot: dict[str, Any],
 ) -> list[ApprovalTask]:
-    """Simulate Agent 2 (Recon Planner) + Agent 3 (Scenario Reviewer) drafting vetted tasks."""
+    """Agent 2 (Recon Planner) + Agent 3 (Scenario Reviewer) draft tailored tasks per selected playbook."""
     primary_target = (
         targets[0].value
         if targets
@@ -68,46 +70,62 @@ def draft_reviewed_tasks(
             else (snapshot["allow_cidrs"][0] if snapshot.get("allow_cidrs") else "in-scope target")
         )
     )
-    non_dest = "Read-only GET/HEAD only" if guardrail.non_destructive else "Standard checks"
+    deny_methods = {m.upper() for m in (snapshot.get("deny_methods") or [])}
+    is_read_only = {"POST", "PUT", "PATCH", "DELETE"}.issubset(deny_methods)
+    mode_tag = "STRICT READ-ONLY (GET/HEAD/OPTIONS)" if is_read_only else (
+        "Non-destructive" if guardrail.non_destructive else "Standard"
+    )
 
-    return [
-        ApprovalTask(
-            run_id=run_id,
-            project_id=project_id,
-            agent_stage="Agent 2 (Recon) -> Agent 3 (Reviewer)",
-            title="Passive HTTP Security Headers & TLS Baseline",
-            target=primary_target,
-            proposed_action=f"{non_dest}: inspect CSP, HSTS, X-Frame-Options, and cookie security flags.",
-            risk_level="low",
-            reviewer_notes="PASS — Zero state mutation; strictly within whitelist scope and rate limit.",
-            status="pending",
-        ),
-        ApprovalTask(
-            run_id=run_id,
-            project_id=project_id,
-            agent_stage="Agent 2 (Recon) -> Agent 3 (Reviewer)",
-            title="Endpoint Authorization & Access Control Verification",
-            target=primary_target,
-            proposed_action=(
-                f"Verify non-denied API routes enforce authentication and reject unauthorized reads "
-                f"(<= {guardrail.max_rps} RPS)."
-            ),
-            risk_level="medium",
-            reviewer_notes="PASS WITH GATE — Non-destructive read checks; requires your explicit approval.",
-            status="pending",
-        ),
-        ApprovalTask(
-            run_id=run_id,
-            project_id=project_id,
-            agent_stage="Agent 2 (Recon) -> Agent 3 (Reviewer)",
-            title="Rate-Limit & Input Validation Probe",
-            target=primary_target,
-            proposed_action=(
-                f"Send bounded validation probes within {guardrail.max_rps} RPS cap "
-                "(skipping all blocklisted paths & methods)."
-            ),
-            risk_level="high",
-            reviewer_notes="FLAGGED — May trigger WAF/Cloudflare alerts on production. Approve only for staging.",
-            status="pending",
-        ),
-    ]
+    selected_ids: list[str] = json.loads(guardrail.playbooks_json or "[]")
+    selected_playbooks = [PLAYBOOKS_BY_ID[pid] for pid in selected_ids if pid in PLAYBOOKS_BY_ID]
+
+    if not selected_playbooks:
+        return [
+            ApprovalTask(
+                run_id=run_id,
+                project_id=project_id,
+                agent_stage="Agent 2 (Recon) -> Agent 3 (Reviewer)",
+                title="Passive HTTP Security Headers & TLS Baseline",
+                target=primary_target,
+                proposed_action=f"{mode_tag}: inspect CSP, HSTS, X-Frame-Options, and cookie security flags.",
+                risk_level="low",
+                reviewer_notes="PASS — Zero state mutation; strictly within whitelist scope and rate limit.",
+                status="pending",
+            )
+        ]
+
+    high_risk_ids = {"business_logic", "llm_agentic_security"}
+    medium_risk_ids = {"owasp_web_top10", "api_security"}
+    tasks: list[ApprovalTask] = []
+
+    for pb in selected_playbooks:
+        if is_read_only:
+            risk = "low"
+            note = (
+                f"PASS (PRODUCTION-SAFE) — Read-only gap analysis ({guardrail.max_rps} RPS max). "
+                "Mutating HTTP methods (POST/PUT/PATCH/DELETE) are blocked."
+            )
+        elif pb.id in high_risk_ids:
+            risk = "high"
+            note = "FLAGGED — Deeper logic/AI checks may trigger WAF alerts on production. Approve for staging."
+        elif pb.id in medium_risk_ids:
+            risk = "medium"
+            note = "PASS WITH GATE — Bounded checks within whitelist & rate limit; requires your approval."
+        else:
+            risk = "low"
+            note = "PASS — Passive / low-impact configuration and compliance verification."
+
+        tasks.append(
+            ApprovalTask(
+                run_id=run_id,
+                project_id=project_id,
+                agent_stage=f"Agent 2 ({guardrail.assessment_mode}) -> Agent 3 (Reviewer)",
+                title=f"[{pb.category}] {pb.name}",
+                target=primary_target,
+                proposed_action=f"{mode_tag} (<= {guardrail.max_rps} RPS): {pb.directive}",
+                risk_level=risk,
+                reviewer_notes=note,
+                status="pending",
+            )
+        )
+    return tasks

@@ -300,3 +300,63 @@ async def update_guardrails(
     session.commit()
     log_audit(session, user.username, "guardrail.update", f"project:{project_id}", f"mode={scan_mode}")
     return RedirectResponse(url=f"/projects/{project_id}?notice=Guardrails+saved", status_code=303)
+
+
+PRODUCTION_SAFE_INSTRUCTIONS = (
+    "PRODUCTION READ-ONLY GAP ANALYSIS MODE (STRICT): "
+    "You are auditing a live production system. Perform ONLY passive, read-only gap analysis "
+    "(GET/HEAD/OPTIONS only). DO NOT send POST, PUT, PATCH, or DELETE requests. "
+    "DO NOT attempt exploitation, brute-force, credential stuffing, fuzzing, DoS, or any state-changing action. "
+    "Report only configuration gaps, missing security headers, TLS/cookie weaknesses, exposed metadata/docs, "
+    "and passive compliance observations with clear remediation guidance."
+)
+
+
+@router.post("/projects/{project_id}/guardrails/preset/production-safe", dependencies=[Depends(require_csrf)])
+async def apply_production_safe_preset(
+    project_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    user: Annotated[User, Depends(require_user)],
+) -> Response:
+    guardrail = session.exec(select(Guardrail).where(Guardrail.project_id == project_id)).first()
+    if guardrail is None:
+        raise HTTPException(status_code=404, detail="Guardrail not found")
+
+    guardrail.non_destructive = True
+    guardrail.require_approval = True
+    guardrail.deny_methods_json = json.dumps(["DELETE", "PATCH", "POST", "PUT", "TRACE"])
+    guardrail.deny_paths_json = json.dumps(
+        [
+            "/admin",
+            "/billing",
+            "/checkout",
+            "/delete",
+            "/logout",
+            "/payment",
+            "/reset-password",
+            "/transfer",
+            "/webhooks",
+        ]
+    )
+    guardrail.max_rps = 2
+    guardrail.max_requests = 200
+    guardrail.max_duration_min = 10
+    guardrail.scan_mode = "quick"
+    guardrail.playbooks_json = json.dumps(["headers_tls_baseline", "cloud_infra_posture", "compliance_asvs"])
+    guardrail.extra_instructions = PRODUCTION_SAFE_INSTRUCTIONS
+    guardrail.updated_at = datetime.now(UTC)
+
+    compile_scope(guardrail)
+    session.add(guardrail)
+    session.commit()
+    log_audit(
+        session,
+        user.username,
+        "guardrail.preset_production_safe",
+        f"project:{project_id}",
+        "GET/HEAD/OPTIONS only, max_rps=2, HITL=ON",
+    )
+    return RedirectResponse(
+        url=f"/projects/{project_id}?notice=Production-Safe+Read-Only+Guardrail+Preset+applied",
+        status_code=303,
+    )
