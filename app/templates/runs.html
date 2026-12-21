@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Runs — {{ project.name }}{% endblock %}
+{% block content %}
+<h2>Run Console: {{ project.name }}</h2>
+
+<article>
+  <header><strong>Start Scan Run</strong></header>
+  <p>
+    Runner mode: <span class="badge {% if runner_mode == 'MOCK' %}badge-mock{% else %}badge-strix{% endif %}">{{ runner_mode }}</span>
+    · Guard Proxy:
+    {% if proxy_health %}
+      <span class="badge badge-allow">ONLINE</span> (allowed={{ proxy_health.allowed }}, blocked={{ proxy_health.blocked }})
+    {% else %}
+      <span class="badge badge-info">STOPPED</span> (start in <a href="/settings">Settings</a>)
+    {% endif %}
+  </p>
+
+  {% if not project.authorization_attested %}
+    <div class="alert-warn">Authorization attestation is required. <a href="/projects/{{ project.id }}">Complete attestation</a> first.</div>
+  {% else %}
+    <form method="post" action="/projects/{{ project.id }}/runs/start">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if runner_mode == 'MOCK' %}
+      <label>
+        Mock Fixture Scenario
+        <select name="fixture_name">
+          {% for fx in fixtures %}
+          <option value="{{ fx }}">{{ fx }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <button type="submit" {% if active_run_id %}disabled{% endif %}>
+        {% if active_run_id %}Run #{{ active_run_id }} Active...{% else %}Start Run{% endif %}
+      </button>
+    </form>
+  {% endif %}
+</article>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Status</th>
+      <th>Runner</th>
+      <th>Scope SHA256</th>
+      <th>Started</th>
+      <th>Reason</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in runs %}
+    <tr>
+      <td>#{{ r.id }}</td>
+      <td><span class="badge badge-info">{{ r.status }}</span></td>
+      <td>{{ r.runner_mode }}</td>
+      <td><code>{{ r.scope_sha256[:12] }}</code></td>
+      <td>{{ r.started_at or '-' }}</td>
+      <td>{{ r.kill_reason or '-' }}</td>
+      <td><a href="/runs/{{ r.id }}">Inspect</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7">No runs yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

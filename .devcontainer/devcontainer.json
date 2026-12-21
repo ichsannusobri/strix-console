@@ -1,0 +1,34 @@
+{
+  "name": "Strix Console (Docker-in-Docker Trial)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "version": "latest",
+      "moby": true
+    }
+  },
+  "containerEnv": {
+    "STRIX_CONSOLE_HOST": "127.0.0.1",
+    "STRIX_CONSOLE_PORT": "8443",
+    "STRIX_CONSOLE_RUNNER": "mock",
+    "STRIX_CONSOLE_TLS_ENABLED": "false",
+    "STRIX_CONSOLE_ALLOWED_HOSTS": "127.0.0.1,localhost,*.app.github.dev"
+  },
+  "forwardPorts": [8443],
+  "portsAttributes": {
+    "8443": {
+      "label": "Strix Console Dashboard",
+      "visibility": "private",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}

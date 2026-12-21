@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Run #{{ run.id }} — Strix Console{% endblock %}
+{% block content %}
+<div class="top-nav">
+  <div>
+    <h2>Run #{{ run.id }} {% if project %}— {{ project.name }}{% endif %}</h2>
+    <p class="muted-note">
+      Status: <span class="badge badge-{{ run.status }}">{{ run.status }}</span>
+      · Runner: <code>{{ run.runner_mode }}</code>
+      · Scope SHA256: <code>{{ run.scope_sha256[:16] }}</code>
+      {% if run.kill_reason %}· Reason: <strong>{{ run.kill_reason }}</strong>{% endif %}
+    </p>
+  </div>
+  {% if project %}
+  <div><a href="/projects/{{ project.id }}/runs">&larr; All Runs</a></div>
+  {% endif %}
+</div>
+
+<!-- 6-AGENT PIPELINE TRACKER -->
+<section>
+  <h4>6-Agent Orchestration Pipeline</h4>
+  <div class="agent-grid">
+    {% for ag in agent_stages %}
+    <div class="agent-card agent-card-{{ ag.state }}">
+      <div class="agent-header">
+        <strong>Agent {{ ag.number }}</strong>
+        <span class="badge badge-{{ ag.state }}">{{ ag.state }}</span>
+      </div>
+      <div><strong>{{ ag.name }}</strong></div>
+      <div class="muted-note">{{ ag.summary }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- AGENT 4: PER-TASK HUMAN APPROVAL GATE -->
+{% if tasks %}
+<article>
+  <header>
+    <strong>Agent 4 — Per-Task Permission Gate</strong>
+    {% if run.status == 'awaiting_approval' %}
+      <span class="badge badge-pending">{{ pending_count }} Pending · {{ approved_count }} Approved</span>
+    {% endif %}
+  </header>
+
+  {% if run.status == 'awaiting_approval' %}
+  <div class="alert-warn">
+    <strong>Zero Impact Pause Active:</strong> Scope is currently locked in <code>DENY-ALL</code>. Review each scenario vetted by Agent 3 (Scenario Reviewer), then click <strong>Approve</strong> or <strong>Reject</strong>.
+  </div>
+  {% endif %}
+
+  {% for t in tasks %}
+  <div class="task-card">
+    <div class="task-card-header">
+      <div>
+        <small>{{ t.agent_stage }}</small>
+        <div><strong>#{{ t.id }} — {{ t.title }}</strong></div>
+      </div>
+      <div>
+        <span class="badge badge-{{ t.risk_level }}">Risk: {{ t.risk_level }}</span>
+        <span class="badge badge-{{ t.status }}">{{ t.status }}</span>
+      </div>
+    </div>
+    <div><strong>Target:</strong> <code>{{ t.target }}</code></div>
+    <div><strong>Planned Action:</strong> {{ t.proposed_action }}</div>
+    <div class="reviewer-box"><strong>Agent 3 (Scenario Reviewer):</strong> {{ t.reviewer_notes }}</div>
+    {% if run.status == 'awaiting_approval' and t.status == 'pending' %}
+    <div>
+      <form method="post" action="/runs/{{ run.id }}/tasks/{{ t.id }}/approve" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-approve">Approve Task</button>
+      </form>
+      <form method="post" action="/runs/{{ run.id }}/tasks/{{ t.id }}/reject" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-reject">Reject Task</button>
+      </form>
+    </div>
+    {% elif t.decided_by %}
+    <small class="muted-note">Decision: {{ t.status }} by {{ t.decided_by }} ({{ t.decided_at }})</small>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if run.status == 'awaiting_approval' %}
+  <form method="post" action="/runs/{{ run.id }}/execute-approved">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" {% if pending_count > 0 %}disabled{% endif %}>
+      {% if pending_count > 0 %}
+        Approve or Reject {{ pending_count }} Remaining Task(s) to Continue
+      {% elif approved_count == 0 %}
+        Finalize as Rejected (Zero Execution)
+      {% else %}
+        Execute {{ approved_count }} Approved Task(s) via Agent 5
+      {% endif %}
+    </button>
+  </form>
+  {% endif %}
+</article>
+{% endif %}
+
+<article>
+  <header><strong>Agent 5 — Live Execution Log</strong></header>
+  <pre id="live-log" class="log-box"
+       data-stream-url="/runs/{{ run.id }}/stream"
+       data-active="{% if is_active %}true{% else %}false{% endif %}">{{ run.log_text }}</pre>
+</article>
+
+<article>
+  <header>
+    <strong>Agent 6 — Verified Findings ({{ findings|length }})</strong>
+    <span class="export-links">
+      Export:
+      <a href="/runs/{{ run.id }}/export/md">Markdown</a> ·
+      <a href="/runs/{{ run.id }}/export/json">JSON</a> ·
+      <a href="/runs/{{ run.id }}/export/sarif">SARIF</a>
+    </span>
+  </header>
+  <table>
+    <thead>
+      <tr><th>Severity</th><th>Title</th><th>Endpoint</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for f in findings %}
+      <tr>
+        <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}</span></td>
+        <td>{{ f.title }}</td>
+        <td><code>{{ f.endpoint }}</code></td>
+        <td><a href="/findings/{{ f.id }}">Details</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">No findings recorded for this run.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</article>
+{% endblock %}

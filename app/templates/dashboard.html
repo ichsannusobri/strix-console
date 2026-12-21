@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Strix Console{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="page-subtitle">Authorized Attack Surface, 6-Agent Pipeline &amp; Guardrail Control Plane</p>
+  </div>
+  <div>
+    {% if first_project_id %}
+      <a href="/projects/{{ first_project_id }}/runs" role="button">Launch Controlled Run</a>
+    {% else %}
+      <a href="/projects" role="button">Create First Project</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Frequently Used Tools Strip -->
+<div class="section-label">&#9734; Quick Actions &amp; Guardrails</div>
+<div class="quick-tools-grid">
+  <a href="{% if first_project_id %}/projects/{{ first_project_id }}{% else %}/projects{% endif %}" class="quick-tool-card">
+    <span class="qt-icon">&#128737;</span>
+    <span>Guardrail Whitelist / Blocklist</span>
+  </a>
+  <a href="/scans" class="quick-tool-card">
+    <span class="qt-icon">&#9989;</span>
+    <span>Approval Queue ({{ metrics.pending_tasks }})</span>
+  </a>
+  <a href="/findings" class="quick-tool-card">
+    <span class="qt-icon">&#128681;</span>
+    <span>Verified Findings ({{ metrics.findings }})</span>
+  </a>
+  <a href="/settings" class="quick-tool-card">
+    <span class="qt-icon">&#9889;</span>
+    <span>Guard Proxy: {% if proxy_health %}ONLINE{% else %}STOPPED{% endif %}</span>
+  </a>
+</div>
+
+<!-- Attack Surface Summary KPIs -->
+<div class="section-label">&#127919; Attack Surface Summary</div>
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-value">{{ metrics.cidrs }}</div>
+    <div class="kpi-label">Allowed CIDRs / IPs</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value">{{ metrics.domains }}</div>
+    <div class="kpi-label">Allowed Hostnames</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value">{{ metrics.ports }}</div>
+    <div class="kpi-label">Allowed Ports</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-value {% if metrics.findings > 0 %}kpi-value-danger{% endif %}">{{ metrics.findings }}</div>
+    <div class="kpi-label">Confirmed Findings</div>
+  </div>
+</div>
+
+<!-- Scan Activity Rings -->
+<div class="section-label">&#128200; Scan Activity</div>
+<div class="ring-grid">
+  <div class="ring-card">
+    <svg class="ring-svg" viewBox="0 0 100 100">
+      <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+      <circle class="ring-progress-green" cx="50" cy="50" r="42" stroke-dashoffset="{{ metrics.running_dash }}"></circle>
+    </svg>
+    <div class="ring-center">
+      <div class="ring-num">{{ metrics.running }}/1</div>
+      <div class="ring-caption">Running Scans</div>
+    </div>
+  </div>
+
+  <div class="ring-card">
+    <svg class="ring-svg" viewBox="0 0 100 100">
+      <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+      <circle class="ring-progress-amber" cx="50" cy="50" r="42" stroke-dashoffset="{{ metrics.awaiting_dash }}"></circle>
+    </svg>
+    <div class="ring-center">
+      <div class="ring-num">{{ metrics.awaiting }}</div>
+      <div class="ring-caption">Awaiting Approval</div>
+    </div>
+  </div>
+
+  <div class="ring-card">
+    <svg class="ring-svg" viewBox="0 0 100 100">
+      <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+      <circle class="ring-progress-blue" cx="50" cy="50" r="42" stroke-dashoffset="{{ metrics.assets_dash }}"></circle>
+    </svg>
+    <div class="ring-center">
+      <div class="ring-num">{{ metrics.assets }}</div>
+      <div class="ring-caption">Registered Assets</div>
+    </div>
+  </div>
+</div>
+
+<!-- Findings & Pending Approvals Two-Column -->
+<div class="two-col-grid">
+  <article>
+    <header>
+      <strong>Recent Findings</strong>
+      <span class="export-links"><a href="/findings">View all &rarr;</a></span>
+    </header>
+    <table>
+      <thead>
+        <tr><th>Finding</th><th>Status</th><th>Endpoint</th></tr>
+      </thead>
+      <tbody>
+        {% for f in findings %}
+        <tr>
+          <td>
+            <span class="badge badge-{{ f.severity }}">{{ f.severity }}</span>
+            <a href="/findings/{{ f.id }}"><strong>{{ f.title }}</strong></a>
+          </td>
+          <td><span class="badge badge-confirmed">CONFIRMED</span></td>
+          <td><code>{{ f.endpoint or '-' }}</code></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3">No findings recorded yet. Run a controlled scan to populate.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </article>
+
+  <article>
+    <header>
+      <strong>Agent 4 — Pending Human Approvals</strong>
+      <span class="export-links"><a href="/scans">All runs &rarr;</a></span>
+    </header>
+    {% for t in pending_tasks %}
+    <div class="task-card">
+      <div class="task-card-header">
+        <strong>#{{ t.id }} — {{ t.title }}</strong>
+        <span class="badge badge-{{ t.risk_level }}">{{ t.risk_level }}</span>
+      </div>
+      <div class="muted-note">Target: <code>{{ t.target }}</code></div>
+      <a href="/runs/{{ t.run_id }}">Review &amp; Approve/Reject &rarr;</a>
+    </div>
+    {% else %}
+    <p class="muted-note">No tasks currently waiting for permission. All active guardrails remain in safe state.</p>
+    {% endfor %}
+  </article>
+</div>
+
+<!-- 6-Agent Architecture Summary Strip -->
+<div class="section-label">&#129302; 6-Agent Separation-of-Duties Pipeline</div>
+<div class="agent-grid">
+  {% for role in agent_roles %}
+  <div class="agent-card">
+    <div class="agent-header">
+      <strong>Agent {{ role.number }}</strong>
+      <span class="badge badge-info">{{ role.tag }}</span>
+    </div>
+    <div><strong>{{ role.name }}</strong></div>
+    <div class="muted-note">{{ role.summary }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Proxy Log — Strix Console{% endblock %}
+{% block content %}
+<h2>Guard Proxy Decision Log</h2>
+<table>
+  <thead>
+    <tr><th>Timestamp</th><th>Run</th><th>Method</th><th>Host</th><th>Path</th><th>Decision</th><th>Reason</th></tr>
+  </thead>
+  <tbody>
+    {% for e in events %}
+    <tr>
+      <td><small>{{ e.ts }}</small></td>
+      <td>{{ e.run_id or '-' }}</td>
+      <td><code>{{ e.method }}</code></td>
+      <td><code>{{ e.host }}</code></td>
+      <td><code>{{ e.path }}</code></td>
+      <td><span class="badge badge-{{ e.decision }}">{{ e.decision }}</span></td>
+      <td>{{ e.reason }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7">No proxy events recorded yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

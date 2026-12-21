@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Login — Strix Console{% endblock %}
+{% block content %}
+<article>
+  <header><h2>Strix Console Login</h2></header>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>
+      Username
+      <input type="text" name="username" required maxlength="64" autocomplete="username">
+    </label>
+    <label>
+      Password
+      <input type="password" name="password" required maxlength="128" autocomplete="current-password">
+    </label>
+    <label>
+      TOTP Code (if enabled)
+      <input type="text" name="totp_code" maxlength="16" autocomplete="one-time-code">
+    </label>
+    <button type="submit">Sign In</button>
+  </form>
+</article>
+{% endblock %}

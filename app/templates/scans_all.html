@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Scans &amp; Approvals — Strix Console{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Scans &amp; Approval Runs</h1>
+    <p class="page-subtitle">All controlled assessments across projects, including runs paused at Agent 4 (Human Approval Gate)</p>
+  </div>
+  <a href="/projects" role="button">Start New Scan</a>
+</div>
+
+<article>
+  <table>
+    <thead>
+      <tr>
+        <th>Run</th>
+        <th>Project</th>
+        <th>Status</th>
+        <th>Runner</th>
+        <th>Scope SHA256</th>
+        <th>Started</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in runs %}
+      <tr>
+        <td><strong>#{{ r.id }}</strong></td>
+        <td>{{ projects_by_id[r.project_id].name if r.project_id in projects_by_id else r.project_id }}</td>
+        <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+        <td><code>{{ r.runner_mode }}</code></td>
+        <td><code>{{ r.scope_sha256[:12] }}</code></td>
+        <td>{{ r.started_at or 'Paused (HITL)' }}</td>
+        <td><a href="/runs/{{ r.id }}">Open Console &rarr;</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No runs yet. Open a project to configure guardrails and launch a controlled run.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</article>
+{% endblock %}

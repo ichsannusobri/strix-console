@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — Strix Console{% endblock %}
+{% block content %}
+<div class="top-nav">
+  <div>
+    <h2>{{ project.name }}</h2>
+    <p class="muted-note">{{ project.description }}</p>
+  </div>
+  <div>
+    <a href="/projects/{{ project.id }}/runs" role="button">Open Run Console &rarr;</a>
+  </div>
+</div>
+
+<article>
+  <header><strong>1. Authorization Attestation</strong></header>
+  {% if project.authorization_attested %}
+    <p><span class="badge badge-allow">ATTESTED</span> {{ project.authorization_statement }} <small>({{ project.authorization_attested_at }})</small></p>
+  {% else %}
+    <div class="alert-warn">You must attest authorization before any scan can start.</div>
+    <form method="post" action="/projects/{{ project.id }}/attest">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>
+        Attestation Statement
+        <input type="text" name="statement" required maxlength="500"
+               value="I confirm I own or have explicit written authorization to test all configured targets.">
+      </label>
+      <label>
+        <input type="checkbox" name="confirm" value="yes" required>
+        I confirm authorization for this project
+      </label>
+      <button type="submit">Record Attestation</button>
+    </form>
+  {% endif %}
+</article>
+
+<article>
+  <header><strong>2. Guardrail Studio — Whitelist &amp; Blocklist</strong></header>
+  <form method="post" action="/projects/{{ project.id }}/guardrails">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="guardrail-split">
+      <!-- WHITELIST CARD -->
+      <div class="studio-card studio-card-allow">
+        <h4>Whitelist (Authorized Scope)</h4>
+        <p class="muted-note">Only these domains, CIDRs, and ports are allowed through the guard proxy.</p>
+
+        <div data-chip-editor data-chip-variant="allow">
+          <label>Allowed Domains</label>
+          <input type="hidden" name="allow_domains" value="{{ allow_domains }}">
+          <div class="chip-list"></div>
+          <div class="chip-adder">
+            <input type="text" class="chip-text-input" placeholder="staging.example.com or *.staging.example.com">
+            <button type="button" class="chip-add-btn secondary outline">+ Allow</button>
+          </div>
+        </div>
+
+        <div data-chip-editor data-chip-variant="allow">
+          <label>Allowed CIDRs (min /16)</label>
+          <input type="hidden" name="allow_cidrs" value="{{ allow_cidrs }}">
+          <div class="chip-list"></div>
+          <div class="chip-adder">
+            <input type="text" class="chip-text-input" placeholder="192.168.50.0/24">
+            <button type="button" class="chip-add-btn secondary outline">+ Allow</button>
+          </div>
+        </div>
+
+        <label>
+          Allowed Ports
+          <input type="text" name="allow_ports" value="{{ allow_ports }}" placeholder="80, 443">
+        </label>
+      </div>
+
+      <!-- BLOCKLIST CARD -->
+      <div class="studio-card studio-card-deny">
+        <h4>Blocklist (Hard Deny)</h4>
+        <p class="muted-note">Blocked at the proxy layer regardless of LLM prompt. Cloud metadata &amp; loopback are always denied.</p>
+
+        <div data-chip-editor data-chip-variant="deny">
+          <label>Blocked Paths</label>
+          <input type="hidden" name="deny_paths" value="{{ deny_paths }}">
+          <div class="chip-list"></div>
+          <div class="chip-adder">
+            <input type="text" class="chip-text-input" placeholder="/admin, /billing, /delete">
+            <button type="button" class="chip-add-btn secondary outline">+ Block</button>
+          </div>
+        </div>
+
+        <div data-chip-editor data-chip-variant="deny">
+          <label>Blocked CIDRs / IPs</label>
+          <input type="hidden" name="deny_cidrs" value="{{ deny_cidrs }}">
+          <div class="chip-list"></div>
+          <div class="chip-adder">
+            <input type="text" class="chip-text-input" placeholder="192.168.50.1/32">
+            <button type="button" class="chip-add-btn secondary outline">+ Block</button>
+          </div>
+        </div>
+
+        <div data-chip-editor data-chip-variant="deny">
+          <label>Blocked HTTP Methods</label>
+          <input type="hidden" name="deny_methods" value="{{ deny_methods }}">
+          <div class="chip-list"></div>
+          <div class="chip-adder">
+            <input type="text" class="chip-text-input" placeholder="DELETE, PUT, PATCH">
+            <button type="button" class="chip-add-btn secondary outline">+ Block</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="studio-card">
+      <h4>Safety Controls &amp; Human Permission Gate</h4>
+      <div class="grid">
+        <label>
+          Scan Mode
+          <select name="scan_mode">
+            <option value="quick" {% if guardrail.scan_mode == 'quick' %}selected{% endif %}>quick</option>
+            <option value="standard" {% if guardrail.scan_mode == 'standard' %}selected{% endif %}>standard</option>
+            <option value="deep" {% if guardrail.scan_mode == 'deep' %}selected{% endif %}>deep</option>
+          </select>
+        </label>
+        <label>
+          Max Duration (min)
+          <input type="number" name="max_duration_min" value="{{ guardrail.max_duration_min }}" min="1" max="240">
+        </label>
+        <label>
+          Max RPS
+          <input type="number" name="max_rps" value="{{ guardrail.max_rps }}" min="1" max="100">
+        </label>
+        <label>
+          Max Requests
+          <input type="number" name="max_requests" value="{{ guardrail.max_requests }}" min="10" max="50000">
+        </label>
+      </div>
+
+      <label>
+        <input type="checkbox" name="require_approval" {% if guardrail.require_approval %}checked{% endif %}>
+        <strong>Require My Approval Before Every Task (HITL Gate)</strong> — pauses every run after Agent 3 (Scenario Reviewer) so nothing executes without your explicit permission.
+      </label>
+      <label>
+        <input type="checkbox" name="non_destructive" {% if guardrail.non_destructive %}checked{% endif %}>
+        <strong>Non-Destructive Mode</strong> — always blocks <code>DELETE</code> and instructs read-only checks.
+      </label>
+      <label>
+        Operator Notes (max 2000 chars — advisory only, cannot expand scope)
+        <textarea name="extra_instructions" rows="2" maxlength="2000">{{ guardrail.extra_instructions }}</textarea>
+      </label>
+      <button type="submit">Save Guardrail Policy</button>
+    </div>
+  </form>
+
+  <details>
+    <summary>Preview Generated Strix Instruction</summary>
+    <pre class="log-box">{{ instruction_preview }}</pre>
+  </details>
+</article>
+
+<article>
+  <header><strong>3. Registered Targets</strong></header>
+  <form method="post" action="/projects/{{ project.id }}/targets">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid">
+      <label>
+        Kind
+        <select name="kind">
+          <option value="url">URL (http/https)</option>
+          <option value="domain">Domain</option>
+          <option value="ip">IP Address</option>
+          <option value="cidr">CIDR Range</option>
+        </select>
+      </label>
+      <label>
+        Target Value
+        <input type="text" name="value" required maxlength="2048" placeholder="https://staging.example.com or 192.168.10.0/24">
+      </label>
+      <label>
+        Ports
+        <input type="text" name="ports" value="80,443" maxlength="256">
+      </label>
+    </div>
+    <label>
+      <input type="checkbox" name="behind_cloudflare">
+      Behind Cloudflare / WAF (scope enforced by hostname; prefer staging/origin or WAF allow rule)
+    </label>
+    <button type="submit">Add Target</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr><th>Kind</th><th>Value</th><th>Ports</th><th>Notes</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for t in targets %}
+      <tr>
+        <td>{{ t.kind }}</td>
+        <td>
+          <code>{{ t.value }}</code>
+          {% if t.is_cloudflare_warn %}
+            <span class="badge badge-medium">Cloudflare WAF</span>
+          {% endif %}
+        </td>
+        <td>{{ t.ports }}</td>
+        <td>{{ t.notes }}</td>
+        <td>
+          <form method="post" action="/projects/{{ project.id }}/targets/{{ t.id }}/delete" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary outline">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No targets added yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</article>
+{% endblock %}

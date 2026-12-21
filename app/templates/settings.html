@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Settings — Strix Console{% endblock %}
+{% block content %}
+<h2>Settings</h2>
+
+<article>
+  <header><strong>Gemini API Configuration</strong></header>
+  <form method="post" action="/settings/llm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>
+      Gemini Model (LiteLLM ID)
+      <select name="model">
+        {% for m in gemini_models %}
+        <option value="{{ m }}" {% if profile.model == m %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Custom API Base (optional)
+      <input type="text" name="api_base" value="{{ profile.api_base or '' }}" maxlength="255" placeholder="Leave blank for default Gemini API">
+    </label>
+    <label>
+      Gemini API Key (write-only; encrypted with Fernet + Windows Credential Manager)
+      <input type="password" name="api_key" maxlength="256"
+             placeholder="{% if profile.key_last4 %}Configured (••••{{ profile.key_last4 }}) — leave blank to keep{% else %}Enter AIza... key{% endif %}">
+    </label>
+    <button type="submit">Save Gemini Settings</button>
+  </form>
+
+  <form method="post" action="/settings/llm/test" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="secondary outline">Test Gemini Connection</button>
+  </form>
+</article>
+
+<article>
+  <header><strong>Native Guard Proxy (mitmproxy)</strong></header>
+  <p>
+    Status:
+    {% if proxy_health %}
+      <span class="badge badge-allow">RUNNING</span>
+      · Active scope: <code>{{ proxy_health.active }}</code>
+      · Hash: <code>{{ proxy_health.scope_sha256[:12] }}</code>
+      · Allowed: {{ proxy_health.allowed }} · Blocked: {{ proxy_health.blocked }}
+    {% else %}
+      <span class="badge badge-block">STOPPED</span>
+    {% endif %}
+  </p>
+  <form method="post" action="/settings/proxy/start" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Start Guard Proxy</button>
+  </form>
+  <form method="post" action="/settings/proxy/stop" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="secondary outline">Stop Guard Proxy</button>
+  </form>
+</article>
+{% endblock %}

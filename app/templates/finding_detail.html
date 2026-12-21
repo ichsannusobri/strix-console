@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ finding.title }} — Strix Console{% endblock %}
+{% block content %}
+<p><a href="/runs/{{ finding.run_id }}">&larr; Back to Run #{{ finding.run_id }}</a></p>
+
+<article>
+  <header>
+    <span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span>
+    <strong>{{ finding.title }}</strong>
+  </header>
+  <p><strong>Endpoint:</strong> <code>{{ finding.endpoint }}</code></p>
+  <h4>Description</h4>
+  <div>{{ finding.description_md | safe_md | safe }}</div>
+  <h4>Evidence / PoC</h4>
+  <div>{{ finding.poc_md | safe_md | safe }}</div>
+</article>
+{% endblock %}

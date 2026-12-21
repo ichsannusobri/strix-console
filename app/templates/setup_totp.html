@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}TOTP Setup — Strix Console{% endblock %}
+{% block content %}
+<article>
+  <header><h2>Save Your TOTP Secret</h2></header>
+  <p>Add this secret key to your authenticator app for user <strong>{{ username }}</strong>. It will not be shown again.</p>
+  <pre>{{ totp_secret }}</pre>
+  <a href="/projects" role="button">Continue to Dashboard</a>
+</article>
+{% endblock %}

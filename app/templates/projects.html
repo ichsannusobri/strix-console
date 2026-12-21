@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Projects — Strix Console{% endblock %}
+{% block content %}
+<h2>Projects</h2>
+
+<article>
+  <header><strong>Create New Project</strong></header>
+  <form method="post" action="/projects">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid">
+      <label>
+        Project Name
+        <input type="text" name="name" required minlength="2" maxlength="100" placeholder="Staging Web App">
+      </label>
+      <label>
+        Description
+        <input type="text" name="description" maxlength="500" placeholder="Authorized staging security review">
+      </label>
+    </div>
+    <button type="submit">Create Project</button>
+  </form>
+</article>
+
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+      <th>Authorization</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in projects %}
+    <tr>
+      <td><a href="/projects/{{ p.id }}"><strong>{{ p.name }}</strong></a></td>
+      <td>{{ p.description }}</td>
+      <td>
+        {% if p.authorization_attested %}
+          <span class="badge badge-allow">Attested</span>
+        {% else %}
+          <span class="badge badge-block">Not Attested</span>
+        {% endif %}
+      </td>
+      <td>
+        <a href="/projects/{{ p.id }}">Configure</a> ·
+        <a href="/projects/{{ p.id }}/runs">Runs</a>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">No projects yet. Create one above.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

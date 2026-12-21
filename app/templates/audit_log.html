@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Audit Log — Strix Console{% endblock %}
+{% block content %}
+<h2>Audit Log (Append-Only)</h2>
+<table>
+  <thead>
+    <tr><th>Timestamp</th><th>User</th><th>Action</th><th>Object</th><th>Details</th></tr>
+  </thead>
+  <tbody>
+    {% for a in entries %}
+    <tr>
+      <td><small>{{ a.ts }}</small></td>
+      <td>{{ a.username }}</td>
+      <td><code>{{ a.action }}</code></td>
+      <td><code>{{ a.object_ref }}</code></td>
+      <td>{{ a.details }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5">No audit entries yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

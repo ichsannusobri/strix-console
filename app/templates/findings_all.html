@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Findings — Strix Console{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Verified Findings</h1>
+    <p class="page-subtitle">All evidence-backed findings collected by Agent 6 across controlled runs</p>
+  </div>
+</div>
+
+<article>
+  <table>
+    <thead>
+      <tr>
+        <th>Severity</th>
+        <th>Verification</th>
+        <th>Title</th>
+        <th>Endpoint</th>
+        <th>Run</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in findings %}
+      <tr>
+        <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}</span></td>
+        <td><span class="badge badge-confirmed">CONFIRMED</span></td>
+        <td><strong>{{ f.title }}</strong></td>
+        <td><code>{{ f.endpoint or '-' }}</code></td>
+        <td><a href="/runs/{{ f.run_id }}">#{{ f.run_id }}</a></td>
+        <td><a href="/findings/{{ f.id }}">Details &rarr;</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6">No findings recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</article>
+{% endblock %}
