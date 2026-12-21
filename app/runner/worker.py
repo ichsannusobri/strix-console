@@ -115,7 +115,13 @@ class RunWorker:
                 assert run.id is not None
 
                 snapshot, scope_hash = compile_scope(guardrail, run_id=run.id)
-                instruction = build_instruction(snapshot, guardrail.extra_instructions)
+                playbook_ids = json.loads(guardrail.playbooks_json or "[]")
+                instruction = build_instruction(
+                    snapshot,
+                    guardrail.extra_instructions,
+                    assessment_mode=guardrail.assessment_mode,
+                    playbook_ids=playbook_ids,
+                )
                 run_dir = settings.runs_dir / f"run-{run.id}"
 
                 run.scope_snapshot_json = json.dumps(snapshot, sort_keys=True)

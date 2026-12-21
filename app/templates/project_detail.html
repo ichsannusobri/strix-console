@@ -108,8 +108,17 @@
     </div>
 
     <div class="studio-card">
-      <h4>Safety Controls &amp; Human Permission Gate</h4>
+      <h4>Assessment Mode &amp; Playbook / Skill Library</h4>
+      <p class="muted-note">Choose Black-Box, Gray-Box, or White-Box and toggle which Strix security playbooks Agent 2–5 will run.</p>
       <div class="grid">
+        <label>
+          Assessment Mode
+          <select name="assessment_mode">
+            {% for mode_key, mode_info in assessment_modes.items() %}
+            <option value="{{ mode_key }}" {% if guardrail.assessment_mode == mode_key %}selected{% endif %}>{{ mode_info[0] }}</option>
+            {% endfor %}
+          </select>
+        </label>
         <label>
           Scan Mode
           <select name="scan_mode">
@@ -130,6 +139,21 @@
           Max Requests
           <input type="number" name="max_requests" value="{{ guardrail.max_requests }}" min="10" max="50000">
         </label>
+      </div>
+
+      <div class="grid">
+        {% for pb in playbooks %}
+        <label class="agent-card">
+          <div class="agent-header">
+            <span>
+              <input type="checkbox" name="playbooks" value="{{ pb.id }}" {% if pb.id in selected_playbooks %}checked{% endif %}>
+              <strong>{{ pb.name }}</strong>
+            </span>
+            <span class="badge badge-info">{{ pb.category }}</span>
+          </div>
+          <div class="muted-note">{{ pb.description }}</div>
+        </label>
+        {% endfor %}
       </div>
 
       <label>
@@ -166,6 +190,8 @@
           <option value="domain">Domain</option>
           <option value="ip">IP Address</option>
           <option value="cidr">CIDR Range</option>
+          <option value="api_spec">OpenAPI / Postman Spec (Gray-Box)</option>
+          <option value="repo_path">Git Repo / Local Code Path (White-Box)</option>
         </select>
       </label>
       <label>

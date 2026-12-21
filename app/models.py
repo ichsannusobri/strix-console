@@ -62,6 +62,8 @@ class Guardrail(SQLModel, table=True):
     deny_methods_json: str = '["DELETE", "PUT", "PATCH"]'
     non_destructive: bool = True
     require_approval: bool = True
+    assessment_mode: str = Field(default="black_box", max_length=16)  # black_box | gray_box | white_box
+    playbooks_json: str = '["owasp_web_top10", "headers_tls_baseline"]'
     scan_mode: str = Field(default="quick", max_length=16)  # quick | standard | deep
     max_duration_min: int = Field(default=15, ge=1, le=240)
     max_rps: int = Field(default=5, ge=1, le=100)

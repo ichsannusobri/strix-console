@@ -49,6 +49,15 @@ def init_db() -> None:
         g_cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(guardrail)").fetchall()}
         if "require_approval" not in g_cols:
             conn.exec_driver_sql("ALTER TABLE guardrail ADD COLUMN require_approval BOOLEAN NOT NULL DEFAULT 1")
+        if "assessment_mode" not in g_cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE guardrail ADD COLUMN assessment_mode VARCHAR(16) NOT NULL DEFAULT 'black_box'"
+            )
+        if "playbooks_json" not in g_cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE guardrail ADD COLUMN playbooks_json TEXT NOT NULL "
+                'DEFAULT \'["owasp_web_top10", "headers_tls_baseline"]\''
+            )
         f_cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(finding)").fetchall()}
         if "owasp_category" not in f_cols:
             conn.exec_driver_sql("ALTER TABLE finding ADD COLUMN owasp_category VARCHAR(120) NOT NULL DEFAULT ''")

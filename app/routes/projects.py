@@ -14,6 +14,7 @@ from app.deps import require_csrf, require_user, templates
 from app.models import Guardrail, LlmProfile, Project, Target, User
 from app.scope.compiler import compile_scope
 from app.scope.instructions import build_instruction
+from app.scope.playbooks import ASSESSMENT_MODES, PLAYBOOKS, validate_playbooks
 from app.scope.validator import (
     ScopeValidationError,
     validate_cidr,
@@ -110,7 +111,13 @@ async def project_detail(
     targets = list(session.exec(select(Target).where(Target.project_id == project_id)).all())
 
     snapshot, _ = compile_scope(guardrail)
-    instruction_preview = build_instruction(snapshot, guardrail.extra_instructions)
+    selected_playbooks: list[str] = json.loads(guardrail.playbooks_json or "[]")
+    instruction_preview = build_instruction(
+        snapshot,
+        guardrail.extra_instructions,
+        assessment_mode=guardrail.assessment_mode,
+        playbook_ids=selected_playbooks,
+    )
 
     return templates.TemplateResponse(
         request,
@@ -121,6 +128,9 @@ async def project_detail(
             project=project,
             guardrail=guardrail,
             targets=targets,
+            playbooks=PLAYBOOKS,
+            selected_playbooks=selected_playbooks,
+            assessment_modes=ASSESSMENT_MODES,
             allow_cidrs=", ".join(json.loads(guardrail.allow_cidrs_json or "[]")),
             allow_domains=", ".join(json.loads(guardrail.allow_domains_json or "[]")),
             allow_ports=", ".join(str(p) for p in json.loads(guardrail.allow_ports_json or "[80, 443]")),
@@ -185,6 +195,11 @@ async def add_target(
             normalized = validate_ip_address(value)
         elif kind == "cidr":
             normalized = validate_cidr(value)
+        elif kind in ("repo_path", "api_spec"):
+            cleaned = value.strip()
+            if not cleaned or len(cleaned) > 1024 or any(c in cleaned for c in ("\n", "\r", ";", "|", "&")):
+                raise ScopeValidationError(f"Invalid {kind} value")
+            normalized = cleaned
         else:
             raise ScopeValidationError(f"Unsupported target kind: {kind}")
     except ScopeValidationError as exc:
@@ -234,6 +249,8 @@ async def update_guardrails(
     deny_methods: str = Form(default="DELETE, PUT, PATCH", max_length=256),
     non_destructive: str | None = Form(default=None),
     require_approval: str | None = Form(default=None),
+    assessment_mode: str = Form(default="black_box"),
+    playbooks: list[str] = Form(default=[]),
     scan_mode: str = Form(default="quick"),
     max_duration_min: int = Form(default=15, ge=1, le=240),
     max_rps: int = Form(default=5, ge=1, le=100),
@@ -246,6 +263,8 @@ async def update_guardrails(
 
     if scan_mode not in ("quick", "standard", "deep"):
         return RedirectResponse(url=f"/projects/{project_id}?error=Invalid+scan+mode", status_code=303)
+    if assessment_mode not in ASSESSMENT_MODES:
+        return RedirectResponse(url=f"/projects/{project_id}?error=Invalid+assessment+mode", status_code=303)
 
     try:
         v_allow_cidrs = [validate_cidr(c) for c in _parse_csv(allow_cidrs)]
@@ -265,6 +284,8 @@ async def update_guardrails(
     guardrail.deny_methods_json = json.dumps(v_deny_methods)
     guardrail.non_destructive = non_destructive == "on"
     guardrail.require_approval = require_approval == "on"
+    guardrail.assessment_mode = assessment_mode
+    guardrail.playbooks_json = json.dumps(validate_playbooks(playbooks))
     guardrail.scan_mode = scan_mode
     guardrail.max_duration_min = max_duration_min
     guardrail.max_rps = max_rps
